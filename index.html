@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gourmet Tablet Kiosk & Manager</title>
+    <!-- Google Fonts: Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS v4 CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Alpine JS CDN -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        body {
+            font-family: 'Outfit', sans-serif;
+        }
+        /* Custom scrollbar to match our premium aesthetic */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #EAE2D8;
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #D95D39;
+        }
+    </style>
+</head>
+<body class="bg-[#FAF7F2] text-stone-900 antialiased min-h-screen flex flex-col select-none" 
+      x-data="{
+        currentView: 'client', // 'client' | 'admin'
+        activeCategory: 'Platos Fuertes',
+        selectedProduct: null,
+        showPinModal: false,
+        pinInput: '',
+        isKioskLocked: false,
+        showAddModal: false,
+        isEditing: false,
+        editingProductId: null,
+        searchTerm: '',
+        simulatedSales: 215.80,
+        showSuccessModal: false,
+        currentOrderNumber: 101,
+        
+        // Reloj de Kiosco en tiempo real
+        currentTime: '',
+        initClock() {
+            const updateTime = () => {
+                const now = new Date();
+                this.currentTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            };
+            updateTime();
+            setInterval(updateTime, 1000);
+        },
+
+        // Estado del configurador de producto seleccionado
+        selectedFlavor: '',
+        selectedVariant: '',
+        selectedExtras: [],
+        configQuantity: 1,
+
+        // Carrito de compras
+        cart: [],
+        
+        // Base de datos local simulada en tiempo real
+        products: [
+            {
+                id: 'prod_1',
+                name: 'Hamburguesa Suprema Premium',
+                description: 'Carne angus de 200g, queso cheddar fundido, tocineta ahumada crujiente y nuestra icónica salsa secreta en pan brioche de masa madre tostado con mantequilla.',
+                category: 'Platos Fuertes',
+                price: 12.99,
+                image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&auto=format&fit=crop&q=60',
+                status: 'active',
+                isPopular: true,
+                isNew: false,
+                variants: ['Normal', 'Doble Carne'],
+                flavors: ['Original', 'Salsa BBQ Ahumada', 'Picante Chipotle'],
+                extras: [{ name: 'Queso Extra', price: 1.50 }, { name: 'Tocineta', price: 2.00 }, { name: 'Huevo Frito', price: 1.20 }]
+            },
+            {
+                id: 'prod_2',
+                name: 'Cold Brew Vainilla Latte',
+                description: 'Café de especialidad extraído en frío por 18 horas, mezclado con leche de almendras cremosa y jarabe artesanal de vainilla de Madagascar.',
+                category: 'Bebidas',
+                price: 4.50,
+                image: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=500&auto=format&fit=crop&q=60',
+                status: 'active',
+                isPopular: false,
+                isNew: true,
+                variants: ['Mediano', 'Grande'],
+                flavors: ['Tradicional', 'Sin Azúcar (Keto)', 'Caramelo Salado'],
+                extras: [{ name: 'Shot Extra de Espresso', price: 1.25 }, { name: 'Crema Batida', price: 0.75 }]
+            },
+            {
+                id: 'prod_3',
+                name: 'Volcán de Chocolate Belga',
+                description: 'Bizcocho tibio de chocolate belga oscuro al 70% con corazón fundido líquido, acompañado de helado artesanal de vainilla francesa.',
+                category: 'Postres',
+                price: 6.99,
+                image: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=500&auto=format&fit=crop&q=60',
+                status: 'active',
+                isPopular: true,
+                isNew: false,
+                variants: ['Porción Individual', 'Tamaño para Compartir'],
+                flavors: ['Clásico Amargo', 'Mezcla Chocolate Blanco'],
+                extras: [{ name: 'Sirope de Fresa Silvestre', price: 0.75 }, { name: 'Helado Adicional', price: 1.50 }]
+            },
+            {
+                id: 'prod_4',
+                name: 'Pizza Napolitana Prosciutto',
+                description: 'Masa madre fermentada por 48 horas, salsa de tomates San Marzano, mozzarella fior di latte, hojas de albahaca fresca y prosciutto de Parma.',
+                category: 'Platos Fuertes',
+                price: 15.50,
+                image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=60',
+                status: 'active',
+                isPopular: true,
+                isNew: true,
+                variants: ['Personal', 'Familiar'],
+                flavors: ['Clásica', 'Masa Delgada', 'Borde relleno de Queso'],
+                extras: [{ name: 'Champiñones Portobello', price: 1.25 }, { name: 'Aceite de Trufa Negra', price: 2.50 }]
+            },
+            {
+                id: 'prod_5',
+                name: 'Matcha Latte Orgánico Uji',
+                description: 'Té verde matcha de grado ceremonial originario de Kyoto, batido de manera tradicional y combinado con leche cremosa.',
+                category: 'Bebidas',
+                price: 5.20,
+                image: 'https://images.unsplash.com/photo-1536256263959-770b48d82b0a?w=500&auto=format&fit=crop&q=60',
+                status: 'active',
+                isPopular: false,
+                isNew: false,
+                variants: ['Caliente', 'Frapé Frío'],
+                flavors: ['Endulzado con Miel', 'Sin Endulzar', 'Toque de Lavanda'],
+                extras: [{ name: 'Perlas de Tapioca', price: 1.00 }]
+            },
+            {
+                id: 'prod_6',
+                name: 'Waffle Belga Silvestre',
+                description: 'Waffle crujiente de lieja bañado con miel de arce 100% pura, frutos del bosque frescos y un toque de crema de la casa.',
+                category: 'Postres',
+                price: 7.50,
+                image: 'https://images.unsplash.com/photo-1562376502-6f769499c886?w=500&auto=format&fit=crop&q=60',
+                status: 'active',
+                isPopular: false,
+                isNew: false,
+                variants: ['Estándar', 'Doble Waffle'],
+                flavors: ['Frutos del Bosque', 'Miel y Plátano', 'Sirope de Chocolate'],
+                extras: [{ name: 'Helado de Vainilla', price: 1.50 }, { name: 'Nutella extra', price: 1.25 }]
+            },
+            {
+                id: 'prod_7',
+                name: 'Ramen Tonkotsu Premium',
+                description: 'Caldo de cerdo espeso cocido por 24 horas, fideos finos artesanales, panceta chashu de cerdo, huevo ajitama marinado, bambú y cebollino.',
+                category: 'Sabores Especiales',
+                price: 16.50,
+                image: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500&auto=format&fit=crop&q=60',
+                status: 'active',
+                isPopular: true,
+                isNew: true,
+                variants: ['Porción Tradicional', 'Porción Mega'],
+                flavors: ['Tonkotsu Clásico', 'Miso Picante', 'Ajo Negro Ahumado'],
+                extras: [{ name: 'Extra Panceta Chashu (2 Rebanadas)', price: 3.00 }, { name: 'Huevo Ajitama Adicional', price: 1.50 }]
+            }
+        ],
+        
+        // Estructura del formulario de Producto (Añadir/Editar)
+        newProd: {
+            name: '',
+            description: '',
+            category: 'Platos Fuertes',
+            price: 0,
+            image: '',
+            status: 'active',
+            isPopular: false,
+            isNew: false,
+            variants: [],
+            flavors: [],
+            extras: []
+        },
+        
+        // Estados temporales del editor de etiquetas en Admin
+        tempFlavor: '',
+        tempVariant: '',
+        tempExtraName: '',
+        tempExtraPrice: null,
+
+        // Manejo táctil del logotipo para escapar
+        lastTap: 0,
+        tapTimeout: null,
+        
+        handleLogoTouch() {
+            if (this.isKioskLocked) return;
+            let now = Date.now();
+            if (now - this.lastTap < 300) {
+                this.tapTimeout = setTimeout(() => { this.showPinModal = true; }, 1550);
+            }
+            this.lastTap = now;
+        },
+
+        verifyPin() {
+            if (this.pinInput === '1234') {
+                this.showPinModal = false;
+                this.pinInput = '';
+                this.currentView = 'admin';
+            } else if (this.pinInput.length === 4) {
+                this.showPinModal = false;
+                this.pinInput = '';
+                this.isKioskLocked = true;
+                setTimeout(() => { this.isKioskLocked = false; }, 10000);
+            }
+        },
+
+        // Helper para inicializar Lucide en vistas dinámicas
+        initIcons() {
+            this.$nextTick(() => {
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            });
+        },
+
+        // Métodos de carrito
+        selectProductForConfig(product) {
+            this.selectedProduct = product;
+            this.selectedFlavor = product.flavors && product.flavors.length > 0 ? product.flavors[0] : '';
+            this.selectedVariant = product.variants && product.variants.length > 0 ? product.variants[0] : '';
+            this.selectedExtras = [];
+            this.configQuantity = 1;
+            this.initIcons();
+        },
+
+        toggleConfigExtra(extraName) {
+            let idx = this.selectedExtras.indexOf(extraName);
+            if (idx === -1) {
+                this.selectedExtras.push(extraName);
+            } else {
+                this.selectedExtras.splice(idx, 1);
+            }
+        },
+
+        get selectedProductSubtotal() {
+            if (!this.selectedProduct) return 0;
+            let basePrice = this.selectedProduct.price;
+            let extrasPrice = this.selectedProduct.extras
+                .filter(e => this.selectedExtras.includes(e.name))
+                .reduce((sum, e) => sum + e.price, 0);
+            return (basePrice + extrasPrice) * this.configQuantity;
+        },
+
+        addItemToCart() {
+            let extras = this.selectedProduct.extras.filter(e => this.selectedExtras.includes(e.name));
+            this.cart.push({
+                product: this.selectedProduct,
+                flavor: this.selectedFlavor,
+                variant: this.selectedVariant,
+                extras: extras,
+                quantity: this.configQuantity,
+                subtotal: this.selectedProductSubtotal
+            });
+            this.selectedProduct = null;
+            this.initIcons();
+        },
+
+        removeFromCart(index) {
+            this.cart.splice(index, 1);
+            this.initIcons();
+        },
+
+        get cartSubtotal() {
+            return this.cart.reduce((sum, item) => sum + item.subtotal, 0);
+        },
+
+        get cartTax() {
+            return this.cartSubtotal * 0.10;
+        },
+
+        get cartTotal() {
+            return this.cartSubtotal + this.cartTax;
+        },
+
+        checkoutOrder() {
+            if (this.cart.length === 0) return;
+            this.simulatedSales += this.cartTotal;
+            this.currentOrderNumber = Math.floor(Math.random() * 900) + 100;
+            this.showSuccessModal = true;
+            this.cart = [];
+            this.initIcons();
+        },
+
+        // Métodos de Administración de Productos
+        openAddModal() {
+            this.isEditing = false;
+            this.editingProductId = null;
+            this.newProd = {
+                name: '',
+                description: '',
+                category: 'Platos Fuertes',
+                price: 8.99,
+                image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500&auto=format&fit=crop&q=60',
+                status: 'active',
+                isPopular: false,
+                isNew: true,
+                variants: ['Estándar'],
+                flavors: ['Original'],
+                extras: []
+            };
+            this.tempFlavor = '';
+            this.tempVariant = '';
+            this.tempExtraName = '';
+            this.tempExtraPrice = null;
+            this.showAddModal = true;
+            this.initIcons();
+        },
+
+        openEditModal(product) {
+            this.isEditing = true;
+            this.editingProductId = product.id;
+            this.newProd = JSON.parse(JSON.stringify(product));
+            this.tempFlavor = '';
+            this.tempVariant = '';
+            this.tempExtraName = '';
+            this.tempExtraPrice = null;
+            this.showAddModal = true;
+            this.initIcons();
+        },
+
+        saveProduct() {
+            if (!this.newProd.name || this.newProd.price <= 0) {
+                alert('Por favor completa el nombre y el precio.');
+                return;
+            }
+            if (this.isEditing) {
+                const idx = this.products.findIndex(p => p.id === this.editingProductId);
+                if (idx !== -1) {
+                    this.products[idx] = JSON.parse(JSON.stringify(this.newProd));
+                }
+            } else {
+                this.newProd.id = 'prod_' + Date.now();
+                this.products.push(JSON.parse(JSON.stringify(this.newProd)));
+            }
+            this.showAddModal = false;
+            this.initIcons();
+        },
+
+        deleteProduct(id) {
+            if (confirm('¿Seguro que deseas eliminar este plato del menú?')) {
+                this.products = this.products.filter(p => p.id !== id);
+                this.initIcons();
+            }
+        },
+
+        addFlavor() {
+            let val = this.tempFlavor.trim();
+            if (val && !this.newProd.flavors.includes(val)) {
+                this.newProd.flavors.push(val);
+                this.tempFlavor = '';
+            }
+        },
+
+        removeFlavor(index) {
+            this.newProd.flavors.splice(index, 1);
+        },
+
+        addVariant() {
+            let val = this.tempVariant.trim();
+            if (val && !this.newProd.variants.includes(val)) {
+                this.newProd.variants.push(val);
+                this.tempVariant = '';
+            }
+        },
+
+        removeVariant(index) {
+            this.newProd.variants.splice(index, 1);
+        },
+
+        addExtra() {
+            let name = this.tempExtraName.trim();
+            let price = parseFloat(this.tempExtraPrice) || 0;
+            if (name) {
+                this.newProd.extras.push({ name: name, price: price });
+                this.tempExtraName = '';
+                this.tempExtraPrice = null;
+            }
+        },
+
+        removeExtra(index) {
+            this.newProd.extras.splice(index, 1);
+        }
+      }"
+      x-init="initClock(); initIcons(); $watch('currentView', () => initIcons()); $watch('selectedProduct', () => initIcons()); $watch('showPinModal', () => initIcons()); $watch('showAddModal', () => initIcons()); $watch('showSuccessModal', () => initIcons())">
+
+    <!-- BARRA DE PREVISUALIZACIÓN Y SIMULACIÓN (ARRIBA) -->
+    <div class="bg-stone-900 border-b border-stone-800 text-stone-300 px-6 py-2.5 flex justify-between items-center text-xs shadow-sm z-50">
+        <span class="flex items-center gap-2 font-medium tracking-wide">
+            <span class="w-2.5 h-2.5 rounded-full bg-orange-500 animate-ping"></span>
+            <span class="font-bold text-orange-500 uppercase tracking-widest text-[10px]">Entorno Demo</span>
+            <span class="text-stone-500">|</span>
+            <span class="flex items-center gap-1"><i data-lucide="tablet" class="w-3.5 h-3.5"></i> Vista de Tablet Kiosk</span>
+        </span>
+        <div class="flex gap-2.5">
+            <button @click="currentView = 'client'" :class="currentView === 'client' ? 'bg-orange-600 text-white shadow-md' : 'bg-stone-800 hover:bg-stone-700 text-stone-300'" class="px-4 py-1.5 rounded-xl font-bold transition-all flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="menu" class="w-3.5 h-3.5"></i> Vista Menú Cliente
+            </button>
+            <button @click="currentView = 'admin'" :class="currentView === 'admin' ? 'bg-orange-600 text-white shadow-md' : 'bg-stone-800 hover:bg-stone-700 text-stone-300'" class="px-4 py-1.5 rounded-xl font-bold transition-all flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="settings" class="w-3.5 h-3.5"></i> Panel de Control (Admin)
+            </button>
+        </div>
+    </div>
+
+    <!-- PANTALLA CLIENTE (KIOSCO) -->
+    <div x-show="currentView === 'client'" class="flex-1 flex flex-col relative bg-[#FDFBF9]" :class="isKioskLocked ? 'pointer-events-none' : ''" x-cloak>
+        
+        <!-- Bloqueo temporal del Kiosco por PIN incorrecto -->
+        <div x-show="isKioskLocked" class="absolute inset-0 bg-stone-950/95 backdrop-blur-xl z-50 flex flex-col items-center justify-center text-white text-center p-6" x-transition>
+            <div class="bg-rose-500/10 p-5 rounded-full border border-rose-500/20 mb-4 animate-bounce">
+                <i data-lucide="shield-alert" class="w-12 h-12 text-rose-500"></i>
+            </div>
+            <h2 class="text-3xl font-black text-rose-500 tracking-tight">SISTEMA BLOQUEADO TEMPORALMENTE</h2>
+            <p class="text-stone-400 mt-2 max-w-sm text-sm">PIN incorrecto. El dispositivo se ha bloqueado por seguridad durante 10 segundos.</p>
+        </div>
+
+        <!-- Encabezado de la Tablet del Kiosco -->
+        <header class="sticky top-0 bg-white/95 backdrop-blur-md border-b border-stone-200/80 z-30 px-8 py-4 flex justify-between items-center shadow-xs">
+            <!-- Marca/Logo interactivo con doble tap para acceder al PIN de admin -->
+            <div @mousedown="handleLogoTouch()" @mouseup="clearTimeout(tapTimeout)" class="flex items-center gap-2.5 cursor-pointer">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-orange-600 to-amber-500 flex items-center justify-center text-white shadow-md">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black tracking-tight text-stone-850">L'Arôme <span class="text-orange-600 font-medium text-base">Gourmet</span></h1>
+                    <p class="text-[10px] text-stone-400 font-semibold tracking-widest uppercase">Mesa Digital</p>
+                </div>
+            </div>
+
+            <!-- Caja de búsqueda de platos -->
+            <div class="hidden md:flex items-center bg-[#FAF6F0] border border-[#EAE2D8] px-4 py-2 rounded-2xl w-64 focus-within:border-orange-600 transition-colors">
+                <i data-lucide="search" class="w-4 h-4 text-stone-400 mr-2"></i>
+                <input type="text" x-model="searchTerm" placeholder="Buscar en el menú..." class="bg-transparent text-xs text-stone-800 outline-none w-full" />
+                <button x-show="searchTerm.length > 0" @click="searchTerm = ''" class="text-stone-400 hover:text-stone-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </div>
+
+            <!-- Reloj e Icono de Ajustes Discreto -->
+            <div class="flex items-center gap-4">
+                <div class="text-stone-700 font-semibold text-sm bg-stone-100 px-3 py-1.5 rounded-xl flex items-center gap-2">
+                    <i data-lucide="clock" class="w-4 h-4 text-stone-400"></i>
+                    <span x-text="currentTime">12:00</span>
+                </div>
+                <button @click="showPinModal = true" class="w-10 h-10 rounded-xl hover:bg-stone-100 flex items-center justify-center text-stone-400 hover:text-stone-700 transition-colors border border-stone-100 cursor-pointer" title="Configuración de Administrador">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Contenedor Principal (Grid: Menú Izquierda | Carrito Derecha) -->
+        <div class="flex-1 grid grid-cols-1 lg:grid-cols-4 overflow-hidden">
+            
+            <!-- Zona de Menú (Categorías + Cuadrícula de Platos) -->
+            <main class="lg:col-span-3 flex flex-col overflow-y-auto p-8 custom-scrollbar">
+                
+                <!-- Banner de bienvenida gourmet -->
+                <div class="bg-gradient-to-r from-[#FAF0E6] via-[#FAF6F0] to-white border border-[#EBE3D5] rounded-3xl p-6 mb-8 flex justify-between items-center relative overflow-hidden">
+                    <div class="absolute -right-8 -top-8 w-32 h-32 bg-orange-600/5 rounded-full blur-2xl"></div>
+                    <div class="max-w-md">
+                        <span class="text-orange-600 text-[10px] font-black tracking-widest uppercase block mb-1">Experiencia Gastronómica</span>
+                        <h2 class="text-2xl font-black text-stone-850 tracking-tight">Selecciona y personaliza tu pedido</h2>
+                        <p class="text-stone-500 text-xs mt-1 leading-relaxed">Explora nuestras especialidades preparadas al momento con ingredientes orgánicos y de alta calidad.</p>
+                    </div>
+                    <div class="hidden sm:block">
+                        <span class="text-5xl">🥐</span>
+                    </div>
+                </div>
+
+                <!-- Selector de Categorías -->
+                <nav class="flex gap-3 overflow-x-auto pb-4 mb-6 custom-scrollbar shrink-0">
+                    <template x-for="cat in [
+                        { name: 'Platos Fuertes', icon: 'utensils', label: 'Especiales del Chef' },
+                        { name: 'Bebidas', icon: 'coffee', label: 'Café & Bebidas' },
+                        { name: 'Postres', icon: 'cake', label: 'Pastelería & Helados' },
+                        { name: 'Sabores Especiales', icon: 'sparkles', label: 'Especialidades' }
+                    ]">
+                        <button @click="activeCategory = cat.name" 
+                                :class="activeCategory === cat.name ? 'bg-gradient-to-r from-orange-600 to-amber-500 text-white shadow-lg scale-102 border-transparent' : 'bg-white hover:bg-stone-50 text-stone-700 border-stone-200/80'"
+                                class="px-6 py-4.5 rounded-2xl font-bold text-sm transition-all border flex flex-col items-start gap-1 w-44 shrink-0 text-left shadow-xs cursor-pointer">
+                            <div :class="activeCategory === cat.name ? 'text-amber-200' : 'text-orange-600'" class="mb-1.5">
+                                <template x-if="cat.icon === 'utensils'"><i data-lucide="utensils" class="w-5 h-5"></i></template>
+                                <template x-if="cat.icon === 'coffee'"><i data-lucide="coffee" class="w-5 h-5"></i></template>
+                                <template x-if="cat.icon === 'cake'"><i data-lucide="cake" class="w-5 h-5"></i></template>
+                                <template x-if="cat.icon === 'sparkles'"><i data-lucide="sparkles" class="w-5 h-5"></i></template>
+                            </div>
+                            <span class="block tracking-tight text-xs md:text-sm" x-text="cat.name"></span>
+                            <span :class="activeCategory === cat.name ? 'text-white/80' : 'text-stone-400'" class="text-[9px] font-normal" x-text="cat.label"></span>
+                        </button>
+                    </template>
+                </nav>
+
+                <!-- Grid de Productos -->
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 flex-1">
+                    <template x-for="product in products.filter(p => p.category === activeCategory && p.status === 'active' && p.name.toLowerCase().includes(searchTerm.toLowerCase()))" :key="product.id">
+                        <div class="bg-white rounded-[2rem] border border-[#F1ECE4] shadow-[0_4px_20px_-4px_rgba(139,92,26,0.04)] overflow-hidden transition-all duration-300 hover:shadow-[0_20px_40px_-10px_rgba(139,92,26,0.1)] hover:-translate-y-1 flex flex-col justify-between group">
+                            
+                            <div>
+                                <!-- Contenedor de Imagen -->
+                                <div class="relative h-48 w-full overflow-hidden bg-stone-100">
+                                    <img :src="product.image" class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 ease-out" />
+                                    <!-- Badges superiores -->
+                                    <div class="absolute top-3.5 left-3.5 flex flex-col gap-1.5">
+                                        <span x-show="product.isPopular" class="bg-amber-500/90 text-stone-950 text-[9px] font-extrabold px-3 py-1 rounded-full shadow-sm backdrop-blur-xs tracking-wider uppercase flex items-center gap-1">
+                                            <i data-lucide="star" class="w-2.5 h-2.5 fill-current"></i> POPULAR
+                                        </span>
+                                        <span x-show="product.isNew" class="bg-emerald-500/90 text-white text-[9px] font-extrabold px-3 py-1 rounded-full shadow-sm backdrop-blur-xs tracking-wider uppercase">
+                                            NUEVO
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Detalles del producto -->
+                                <div class="p-6">
+                                    <h3 class="text-base font-bold text-stone-850 leading-snug" x-text="product.name"></h3>
+                                    <p class="text-stone-500 text-[11px] leading-relaxed mt-2 line-clamp-3" x-text="product.description"></p>
+                                </div>
+                            </div>
+
+                            <!-- Footer de tarjeta con Precio y Acción -->
+                            <div class="px-6 pb-6 pt-4 border-t border-stone-100 flex justify-between items-center mt-auto">
+                                <div>
+                                    <span class="text-xs text-stone-400 block font-semibold uppercase tracking-wider">Precio base</span>
+                                    <span class="text-lg font-black text-stone-850" x-text="'$' + product.price.toFixed(2)"></span>
+                                </div>
+                                <button @click="selectProductForConfig(product)" class="bg-[#FDF6F0] hover:bg-orange-600 text-orange-600 hover:text-white font-extrabold text-xs px-5.5 py-3.5 rounded-2xl transition-all duration-200 flex items-center gap-1.5 shadow-xs cursor-pointer">
+                                    <span>Personalizar</span> <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+
+                        </div>
+                    </template>
+                    
+                    <!-- Estado vacío de búsqueda -->
+                    <div x-show="products.filter(p => p.category === activeCategory && p.status === 'active' && p.name.toLowerCase().includes(searchTerm.toLowerCase())).length === 0" class="col-span-full py-16 text-center text-stone-400">
+                        <i data-lucide="search-code" class="w-12 h-12 mx-auto text-stone-300 mb-3"></i>
+                        <h4 class="font-bold text-stone-700">No encontramos resultados</h4>
+                        <p class="text-xs mt-1">Prueba a buscar con otras palabras o limpia el filtro de búsqueda.</p>
+                        <button @click="searchTerm = ''" class="mt-4 px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-bold transition-all font-semibold">Mostrar Todo</button>
+                    </div>
+                </div>
+            </main>
+
+            <!-- BARRA LATERAL DERECHA (CARRITO / PEDIDO ACTUAL) -->
+            <aside class="bg-white border-l border-stone-200/80 p-6 flex flex-col justify-between shadow-xs">
+                <div>
+                    <!-- Encabezado Carrito -->
+                    <div class="flex items-center justify-between pb-4 border-b border-stone-100">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-orange-600">
+                                <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                            </div>
+                            <h3 class="font-black text-sm tracking-tight text-stone-850">Tu Bandeja</h3>
+                        </div>
+                        <span x-text="cart.length + ' ítems'" class="text-[10px] bg-stone-100 text-stone-700 font-extrabold px-2.5 py-1 rounded-full"></span>
+                    </div>
+
+                    <!-- Lista de ítems en carrito -->
+                    <div class="overflow-y-auto max-h-[50vh] py-4 space-y-3.5 custom-scrollbar">
+                        <template x-for="(item, index) in cart" :key="index">
+                            <div class="bg-[#FDFDFD] border border-stone-150 rounded-2xl p-3.5 flex gap-3.5 relative hover:border-stone-300/80 transition-all">
+                                <!-- Miniatura -->
+                                <img :src="item.product.image" class="w-14 h-14 rounded-xl object-cover shrink-0" />
+                                <!-- Detalles del ítem personalizado -->
+                                <div class="flex-1 min-w-0 pr-4">
+                                    <h4 class="font-bold text-xs text-stone-850 truncate" x-text="item.product.name"></h4>
+                                    
+                                    <!-- Variantes y sabores seleccionados -->
+                                    <div class="flex flex-wrap gap-1 mt-1 text-[9px]">
+                                        <span x-show="item.variant" class="bg-stone-105 text-stone-600 px-1.5 py-0.5 rounded font-medium" x-text="item.variant"></span>
+                                        <span x-show="item.flavor" class="bg-orange-50 text-orange-600 px-1.5 py-0.5 rounded font-medium" x-text="item.flavor"></span>
+                                    </div>
+
+                                    <!-- Extras seleccionados -->
+                                    <div x-show="item.extras.length > 0" class="mt-1 text-[8px] text-stone-400 font-medium truncate">
+                                        + <span x-text="item.extras.map(e => e.name).join(', ')"></span>
+                                    </div>
+
+                                    <!-- Qty & Precio final -->
+                                    <div class="flex justify-between items-center mt-2.5">
+                                        <span class="text-[10px] text-stone-500 font-bold" x-text="'Cant: ' + item.quantity"></span>
+                                        <span class="text-xs font-black text-stone-850" x-text="'$' + item.subtotal.toFixed(2)"></span>
+                                    </div>
+                                </div>
+                                <!-- Eliminar del carrito -->
+                                <button @click="removeFromCart(index)" class="absolute top-2.5 right-2.5 text-stone-400 hover:text-rose-600 hover:bg-rose-50 p-1 rounded-lg transition-colors cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </template>
+
+                        <!-- Estado de carrito vacío -->
+                        <div x-show="cart.length === 0" class="text-center py-12 text-stone-400">
+                            <div class="w-12 h-12 mx-auto rounded-full bg-stone-50 border border-dashed border-stone-200 flex items-center justify-center text-stone-300 mb-3">
+                                🍽️
+                            </div>
+                            <h4 class="font-bold text-xs text-stone-700">La bandeja está vacía</h4>
+                            <p class="text-[10px] mt-1 max-w-[150px] mx-auto leading-relaxed">Selecciona un plato del menú y personalízalo para iniciar tu orden.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resumen de Costos y Confirmar Pedido -->
+                <div class="pt-4 border-t border-stone-200/80 bg-white">
+                    <div class="space-y-2 mb-4">
+                        <div class="flex justify-between text-xs text-stone-500 font-medium">
+                            <span>Subtotal</span>
+                            <span class="font-bold text-stone-800" x-text="'$' + cartSubtotal.toFixed(2)"></span>
+                        </div>
+                        <div class="flex justify-between text-xs text-stone-500 font-medium">
+                            <span>Servicio (10%)</span>
+                            <span class="font-bold text-stone-800" x-text="'$' + cartTax.toFixed(2)"></span>
+                        </div>
+                        <div class="flex justify-between text-sm text-stone-855 font-black pt-2 border-t border-stone-100">
+                            <span>Total del Pedido</span>
+                            <span class="text-orange-600" x-text="'$' + cartTotal.toFixed(2)"></span>
+                        </div>
+                    </div>
+
+                    <button @click="checkoutOrder()" 
+                            :disabled="cart.length === 0"
+                            :class="cart.length === 0 ? 'bg-stone-200 text-stone-400 cursor-not-allowed shadow-none' : 'bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-700 hover:to-amber-600 text-white shadow-md active:scale-98 cursor-pointer'"
+                            class="w-full font-black py-4 rounded-2xl text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="check-circle" class="w-4 h-4"></i> Confirmar Pedido
+                    </button>
+                </div>
+            </aside>
+        </div>
+
+        <!-- MODAL DE DETALLE / CONFIGURADOR DE PRODUCTO -->
+        <template x-if="selectedProduct">
+            <div class="fixed inset-0 bg-stone-950/40 backdrop-blur-md z-50 flex items-center justify-center p-4">
+                <div class="bg-white max-w-3xl w-full rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col md:flex-row max-h-[90vh] border border-[#F1ECE4] animate-in fade-in zoom-in-95 duration-200">
+                    
+                    <!-- Imagen de Plato -->
+                    <div class="md:w-1/2 bg-[#FAF6F0] h-60 md:h-auto relative">
+                        <img :src="selectedProduct.image" class="w-full h-full object-cover" />
+                        <button @click="selectedProduct = null" class="absolute top-4 left-4 bg-white/95 text-stone-850 p-2.5 rounded-full shadow-md hover:bg-stone-50 transition-colors border border-stone-100 cursor-pointer">
+                            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- Configuración y Aditivos -->
+                    <div class="md:w-1/2 p-7.5 overflow-y-auto flex flex-col justify-between max-h-[75vh] md:max-h-none custom-scrollbar bg-white">
+                        <div>
+                            <!-- Títulos -->
+                            <div class="flex justify-between items-start gap-2">
+                                <span class="bg-orange-50 text-orange-600 text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full" x-text="selectedProduct.category"></span>
+                                <span x-show="selectedProduct.isPopular" class="bg-amber-400 text-stone-900 text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded">POPULAR</span>
+                            </div>
+                            <h2 class="text-xl font-black text-stone-855 mt-2 tracking-tight" x-text="selectedProduct.name"></h2>
+                            <p class="text-stone-500 text-[11px] leading-relaxed mt-2" x-text="selectedProduct.description"></p>
+
+                            <!-- SELECTOR DE SABORES -->
+                            <div x-show="selectedProduct.flavors && selectedProduct.flavors.length > 0" class="mt-5.5">
+                                <span class="text-[10px] font-extrabold text-stone-400 uppercase tracking-widest block mb-2.5">1. Selecciona el Sabor</span>
+                                <div class="flex flex-wrap gap-2">
+                                    <template x-for="flavor in selectedProduct.flavors">
+                                        <button @click="selectedFlavor = flavor" 
+                                                :class="selectedFlavor === flavor ? 'bg-orange-600 border-orange-600 text-white shadow-xs' : 'bg-stone-55 border-[#EAE2D8] hover:bg-stone-100 text-stone-700'"
+                                                class="px-3.5 py-2 border rounded-xl font-bold text-xs transition-all cursor-pointer" x-text="flavor">
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- SELECTOR DE TAMAÑO / VARIANTES -->
+                            <div x-show="selectedProduct.variants && selectedProduct.variants.length > 0" class="mt-5.5">
+                                <span class="text-[10px] font-extrabold text-stone-400 uppercase tracking-widest block mb-2.5">2. Selecciona la Variante</span>
+                                <div class="flex flex-wrap gap-2">
+                                    <template x-for="v in selectedProduct.variants">
+                                        <button @click="selectedVariant = v" 
+                                                :class="selectedVariant === v ? 'bg-orange-600 border-orange-600 text-white shadow-xs' : 'bg-stone-55 border-[#EAE2D8] hover:bg-stone-100 text-stone-700'"
+                                                class="px-3.5 py-2 border rounded-xl font-bold text-xs transition-all cursor-pointer" x-text="v">
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- ADICIONES / EXTRAS -->
+                            <div x-show="selectedProduct.extras && selectedProduct.extras.length > 0" class="mt-5.5">
+                                <span class="text-[10px] font-extrabold text-stone-400 uppercase tracking-widest block mb-2.5">3. ¿Deseas algún Extra?</span>
+                                <div class="space-y-2">
+                                    <template x-for="extra in selectedProduct.extras">
+                                        <button @click="toggleConfigExtra(extra.name)"
+                                                :class="selectedExtras.includes(extra.name) ? 'border-orange-600 bg-orange-50/15 text-orange-950' : 'border-[#EAE2D8] hover:bg-stone-50 text-stone-700'"
+                                                class="w-full flex items-center justify-between p-3.5 border rounded-xl transition-all text-left cursor-pointer">
+                                            <div class="flex items-center gap-2">
+                                                <div :class="selectedExtras.includes(extra.name) ? 'bg-orange-600 text-white border-orange-600' : 'border-stone-300'" class="w-4 h-4 rounded border flex items-center justify-center transition-colors">
+                                                    <i data-lucide="check" class="w-3 h-3"></i>
+                                                </div>
+                                                <span class="text-xs font-bold" x-text="extra.name"></span>
+                                            </div>
+                                            <span class="text-xs font-extrabold text-stone-550" x-text="'+ $' + extra.price.toFixed(2)"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Cantidad y Pie de Modal -->
+                        <div class="mt-8 pt-5.5 border-t border-stone-100 flex flex-col sm:flex-row items-center gap-4">
+                            <!-- Selector de Cantidad -->
+                            <div class="flex items-center bg-stone-100 rounded-2xl p-1.5 shrink-0 border border-[#EAE2D8]">
+                                <button @click="if (configQuantity > 1) configQuantity--" class="w-9 h-9 rounded-xl hover:bg-white text-stone-600 flex items-center justify-center transition-all cursor-pointer font-bold"><i data-lucide="minus" class="w-4 h-4"></i></button>
+                                <span class="w-10 text-center font-black text-sm text-stone-800" x-text="configQuantity">1</span>
+                                <button @click="configQuantity++" class="w-9 h-9 rounded-xl hover:bg-white text-stone-600 flex items-center justify-center transition-all cursor-pointer font-bold"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                            </div>
+
+                            <!-- Botón Añadir -->
+                            <button @click="addItemToCart()" class="w-full bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-700 hover:to-amber-600 text-white font-extrabold px-6 py-4.5 rounded-2xl text-xs tracking-wider uppercase shadow-md flex items-center justify-between gap-2 cursor-pointer transition-all">
+                                <span>Agregar al Pedido</span>
+                                <span class="font-black text-sm" x-text="'$' + selectedProductSubtotal.toFixed(2)"></span>
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- MODAL DE PIN DE SEGURIDAD -->
+        <div x-show="showPinModal" class="fixed inset-0 bg-stone-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4" x-cloak>
+            <div class="bg-white p-7 rounded-[2rem] max-w-xs w-full text-center shadow-2xl border border-stone-100 animate-in fade-in zoom-in-95 duration-150">
+                <div class="w-12 h-12 bg-amber-50 rounded-full flex items-center justify-center text-amber-500 mx-auto mb-3">
+                    <i data-lucide="lock" class="w-5 h-5"></i>
+                </div>
+                <h3 class="text-base font-black text-stone-850">Acceso Restringido</h3>
+                <p class="text-[11px] text-stone-400 mt-1 mb-5">Ingresa el código PIN para abrir el Administrador.<br><span class="font-mono bg-stone-100 px-1.5 py-0.5 rounded text-stone-500 text-[10px]">PIN Demo: 1234</span></p>
+                
+                <input type="password" maxlength="4" x-model="pinInput" @input="verifyPin()" placeholder="••••" class="w-full text-center text-3xl font-mono tracking-widest border-2 border-stone-200 p-3 rounded-2xl text-stone-800 outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-100 transition-all" />
+                
+                <button @click="showPinModal = false; pinInput = ''" class="mt-4 text-xs font-bold text-stone-400 hover:text-stone-600 cursor-pointer">Cancelar</button>
+            </div>
+        </div>
+
+        <!-- MODAL DE ÉXITO DE ORDEN (SIMULACIÓN DE COCINA) -->
+        <div x-show="showSuccessModal" class="fixed inset-0 bg-stone-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4" x-cloak>
+            <div class="bg-white p-8 rounded-[2.5rem] max-w-sm w-full text-center shadow-2xl border border-stone-100 animate-in fade-in zoom-in-95 duration-200">
+                <div class="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-500 mx-auto mb-4 border border-emerald-100">
+                    <i data-lucide="check" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-xl font-black text-stone-850">¡Pedido Enviado a Cocina!</h3>
+                <p class="text-xs text-stone-500 mt-1 mb-6">Tu orden ha sido registrada correctamente. Retira tu ticket de la impresora.</p>
+                
+                <div class="bg-[#FAF8F5] border border-[#EAE2D8] rounded-2xl p-5 mb-6 text-left">
+                    <div class="flex justify-between items-center text-[10px] text-stone-400 uppercase tracking-widest font-bold mb-3 border-b border-stone-200 pb-2">
+                        <span>Ticket de Orden</span>
+                        <span>Mesa Digital #4</span>
+                    </div>
+                    <div class="flex justify-between items-baseline mb-1">
+                        <span class="text-xs text-stone-600 font-bold">Número de Turno:</span>
+                        <span class="text-xl font-black text-stone-855 font-mono" x-text="'#' + currentOrderNumber"></span>
+                    </div>
+                    <div class="text-[10px] text-stone-400 font-medium">Imprimiendo orden...</div>
+                </div>
+
+                <button @click="showSuccessModal = false" class="w-full bg-stone-900 hover:bg-stone-800 text-white font-bold py-3.5 rounded-2xl text-xs transition-all cursor-pointer">
+                    Entendido / Volver al Menú
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- PANTALLA ADMINISTRACIÓN (DASHBOARD EDITABLE) -->
+    <div x-show="currentView === 'admin'" class="flex-1 bg-slate-950 text-slate-100 flex flex-col md:flex-row" x-cloak>
+        
+        <!-- Sidebar de Administración -->
+        <aside class="md:w-64 bg-slate-900 border-r border-slate-800 p-6 flex flex-col justify-between">
+            <div class="space-y-8">
+                <!-- Marca Admin -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center text-white">
+                        <i data-lucide="layout-dashboard" class="w-4.5 h-4.5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-black tracking-wide text-white">ConsoleAdmin</h2>
+                        <p class="text-[9px] text-slate-550 font-semibold tracking-wider uppercase">Gourmet Kiosk</p>
+                    </div>
+                </div>
+
+                <!-- Botones Menú Admin -->
+                <div class="space-y-1.5">
+                    <button class="w-full flex items-center gap-3 bg-gradient-to-r from-orange-600 to-amber-500 text-white font-bold px-4 py-3 rounded-xl text-xs shadow-md transition-all text-left">
+                        <i data-lucide="utensils-cross-over" class="w-4 h-4"></i> Gestión de Menú
+                    </button>
+                    <button @click="currentView = 'client'" class="w-full flex items-center gap-3 text-slate-400 hover:text-white hover:bg-slate-800/50 px-4 py-3 rounded-xl text-xs font-bold transition-all text-left cursor-pointer">
+                        <i data-lucide="monitor-smartphone" class="w-4 h-4"></i> Volver a Menú Cliente
+                    </button>
+                </div>
+            </div>
+
+            <!-- Caja de Estado y Sync -->
+            <div class="text-[10px] text-slate-500 bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-2">
+                <div class="flex items-center gap-1.5 text-emerald-450 font-bold">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Sincronización Activa
+                </div>
+                <p class="leading-relaxed">Los cambios en los precios y sabores se reflejan en tiempo real en la tablet del cliente.</p>
+            </div>
+        </aside>
+
+        <!-- Panel de Control Principal -->
+        <main class="flex-1 p-8 overflow-y-auto custom-scrollbar">
+            
+            <!-- Encabezado de Página -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
+                <div>
+                    <h1 class="text-2xl font-black tracking-tight text-white">Gestión del Menú Digital</h1>
+                    <p class="text-slate-400 text-xs mt-1">Configura precios, sabores, variantes y disponibilidad directamente para la tablet de clientes.</p>
+                </div>
+                <button @click="openAddModal()" class="bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-700 hover:to-amber-600 text-white font-bold px-5 py-3 rounded-xl text-xs flex items-center gap-2 shadow-md hover:shadow-orange-950/20 cursor-pointer transition-all">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Añadir Nuevo Plato
+                </button>
+            </div>
+
+            <!-- Fila de Tarjetas de Métricas -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+                <!-- Total Productos -->
+                <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] text-slate-500 uppercase font-black tracking-wider block">Total Menú</span>
+                        <span class="text-2xl font-black text-white mt-1 block" x-text="products.length">0</span>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400"><i data-lucide="clipboard-list" class="w-5 h-5"></i></div>
+                </div>
+                <!-- Visibles / Activos -->
+                <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] text-slate-500 uppercase font-black tracking-wider block">Visibles en Kiosco</span>
+                        <span class="text-2xl font-black text-emerald-450 mt-1 block" x-text="products.filter(p => p.status === 'active').length">0</span>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-emerald-500/10 text-emerald-400"><i data-lucide="eye" class="w-5 h-5"></i></div>
+                </div>
+                <!-- Ocultos -->
+                <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] text-slate-500 uppercase font-black tracking-wider block">Ocultos / Pausados</span>
+                        <span class="text-2xl font-black text-rose-400 mt-1 block" x-text="products.filter(p => p.status === 'hidden').length">0</span>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-rose-500/10 text-rose-400"><i data-lucide="eye-off" class="w-5 h-5"></i></div>
+                </div>
+                <!-- Ventas de Simulación -->
+                <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] text-slate-500 uppercase font-black tracking-wider block">Ventas Kiosco (Sim.)</span>
+                        <span class="text-2xl font-black text-amber-500 mt-1 block" x-text="'$' + simulatedSales.toFixed(2)">$0.00</span>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-amber-500/10 text-amber-500"><i data-lucide="dollar-sign" class="w-5 h-5"></i></div>
+                </div>
+            </div>
+
+            <!-- Tabla de Control de Productos -->
+            <div class="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+                <div class="px-6 py-4.5 border-b border-slate-850 flex justify-between items-center bg-slate-900/50">
+                    <h3 class="font-black text-sm tracking-tight">Lista del Menú</h3>
+                    <div class="text-[10px] text-slate-400 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-805">
+                        Total categorías: 4
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="bg-slate-950/60 text-slate-400 font-bold uppercase tracking-wider text-[10px] border-b border-slate-800">
+                                <th class="p-4.5">Plato / Detalle</th>
+                                <th class="p-4.5">Categoría</th>
+                                <th class="p-4.5">Precio Base</th>
+                                <th class="p-4.5">Sabores Activos</th>
+                                <th class="p-4.5">Variantes (Tamaños)</th>
+                                <th class="p-4.5 text-center">Estado Kiosco</th>
+                                <th class="p-4.5 text-right">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/80">
+                            <template x-for="product in products" :key="product.id">
+                                <tr class="hover:bg-slate-850/40 transition-colors">
+                                    <!-- Foto e info básica -->
+                                    <td class="p-4.5">
+                                        <div class="flex items-center gap-3">
+                                            <img :src="product.image" class="w-11 h-11 rounded-xl object-cover border border-slate-800" />
+                                            <div>
+                                                <span class="font-bold text-white block hover:text-orange-400 transition-colors" x-text="product.name"></span>
+                                                <span class="text-[10px] text-slate-500 line-clamp-1 mt-0.5" x-text="product.description"></span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <!-- Categoría -->
+                                    <td class="p-4.5">
+                                        <span :class="{
+                                            'bg-orange-500/10 text-orange-400 border border-orange-500/20': product.category === 'Platos Fuertes',
+                                            'bg-blue-500/10 text-blue-400 border border-blue-500/20': product.category === 'Bebidas',
+                                            'bg-pink-500/10 text-pink-400 border border-pink-500/20': product.category === 'Postres',
+                                            'bg-amber-500/10 text-amber-400 border border-amber-500/20': product.category === 'Sabores Especiales'
+                                        }" class="px-2.5 py-1 rounded-full text-[10px] font-bold" x-text="product.category"></span>
+                                    </td>
+                                    <!-- Precio -->
+                                    <td class="p-4.5">
+                                        <span class="font-mono text-sm font-black text-amber-500" x-text="'$' + product.price.toFixed(2)"></span>
+                                    </td>
+                                    <!-- Sabores -->
+                                    <td class="p-4.5">
+                                        <div class="flex flex-wrap gap-1 max-w-[180px]">
+                                            <template x-for="flavor in product.flavors">
+                                                <span class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded text-[9px] font-medium" x-text="flavor"></span>
+                                            </template>
+                                            <span x-show="!product.flavors || product.flavors.length === 0" class="text-slate-655 text-[10px]">Sin sabores</span>
+                                        </div>
+                                    </td>
+                                    <!-- Variantes -->
+                                    <td class="p-4.5">
+                                        <div class="flex flex-wrap gap-1 max-w-[180px]">
+                                            <template x-for="v in product.variants">
+                                                <span class="bg-blue-900/30 text-blue-400 px-2 py-0.5 rounded text-[9px] font-medium" x-text="v"></span>
+                                            </template>
+                                            <span x-show="!product.variants || product.variants.length === 0" class="text-slate-655 text-[10px]">Normal</span>
+                                        </div>
+                                    </td>
+                                    <!-- Visibilidad en Kiosco -->
+                                    <td class="p-4.5 text-center">
+                                        <button @click="product.status = (product.status === 'active' ? 'hidden' : 'active')"
+                                                :class="product.status === 'active' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/25' : 'bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700'"
+                                                class="px-3.5 py-1.5 rounded-full font-bold transition-all border text-[10px] inline-flex items-center gap-1 cursor-pointer">
+                                            <span x-show="product.status === 'active'"><i data-lucide="eye" class="w-3 h-3 inline"></i> Activo</span>
+                                            <span x-show="product.status === 'hidden'"><i data-lucide="eye-off" class="w-3 h-3 inline"></i> Oculto</span>
+                                        </button>
+                                    </td>
+                                    <!-- Acciones -->
+                                    <td class="p-4.5 text-right">
+                                        <div class="inline-flex gap-2">
+                                            <button @click="openEditModal(product)" class="bg-slate-800 border border-slate-700 hover:bg-slate-750 text-slate-300 p-2 rounded-xl transition-all cursor-pointer" title="Editar">
+                                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                            </button>
+                                            <button @click="deleteProduct(product.id)" class="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 p-2 rounded-xl transition-all cursor-pointer" title="Eliminar">
+                                                <i data-lucide="trash" class="w-4 h-4"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+
+        <!-- MODAL ADMINISTRADOR: AÑADIR / EDITAR PRODUCTO -->
+        <div x-show="showAddModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4" x-cloak>
+            <div class="bg-slate-900 border border-slate-805 max-w-3xl w-full rounded-[2rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+                
+                <!-- Encabezado Modal -->
+                <header class="px-8 py-5.5 border-b border-slate-800 bg-slate-950/40 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-base font-black text-white" x-text="isEditing ? 'Editar Plato del Menú' : 'Añadir Nuevo Plato'"></h3>
+                        <p class="text-[10px] text-slate-500 mt-0.5">Define los modificadores de sabor y variantes para los clientes.</p>
+                    </div>
+                    <button @click="showAddModal = false" class="text-slate-400 bg-slate-850 hover:bg-slate-800 p-2 rounded-full border border-slate-700 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </header>
+
+                <!-- Cuerpo Modal (2 Columnas) -->
+                <div class="p-8 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-8 custom-scrollbar bg-slate-900">
+                    
+                    <!-- Columna Izquierda: Datos Básicos -->
+                    <div class="space-y-4">
+                        <span class="text-[10px] text-orange-500 font-extrabold uppercase tracking-widest block border-b border-slate-800 pb-2">Información Básica</span>
+                        
+                        <div>
+                            <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Nombre del Plato</label>
+                            <input type="text" x-model="newProd.name" placeholder="Ej. Tarta de Limón Gourmet" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white outline-none focus:border-orange-500" />
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Categoría</label>
+                                <select x-model="newProd.category" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 outline-none focus:border-orange-500">
+                                    <option value="Platos Fuertes">Platos Fuertes</option>
+                                    <option value="Bebidas">Bebidas</option>
+                                    <option value="Postres">Postres</option>
+                                    <option value="Sabores Especiales">Sabores Especiales</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Precio Base ($)</label>
+                                <input type="number" step="0.01" x-model.number="newProd.price" placeholder="0.00" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white outline-none focus:border-orange-500 font-mono" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">URL de la Imagen</label>
+                            <input type="text" x-model="newProd.image" placeholder="https://images.unsplash.com/..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white outline-none focus:border-orange-500" />
+                        </div>
+
+                        <div>
+                            <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Descripción</label>
+                            <textarea x-model="newProd.description" placeholder="Ingredientes y notas del plato..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white outline-none focus:border-orange-500" rows="3"></textarea>
+                        </div>
+
+                        <div class="flex gap-4.5 pt-2">
+                            <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-300">
+                                <input type="checkbox" x-model="newProd.isPopular" class="w-4 h-4 accent-orange-500" />
+                                Producto Popular
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-300">
+                                <input type="checkbox" x-model="newProd.isNew" class="w-4 h-4 accent-orange-500" />
+                                Producto Nuevo
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Columna Derecha: Modificadores (Sabores, Tamaños, Extras) -->
+                    <div class="space-y-5.5">
+                        <span class="text-[10px] text-orange-500 font-extrabold uppercase tracking-widest block border-b border-slate-800 pb-2">Modificadores de Producto</span>
+
+                        <!-- GESTIÓN DE SABORES -->
+                        <div class="bg-slate-950/40 p-4 rounded-xl border border-slate-800/80">
+                            <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Añadir Sabores</label>
+                            <div class="flex gap-2 mb-3">
+                                <input type="text" x-model="tempFlavor" placeholder="Ej. Chocolate Blanco" @keydown.enter.prevent="addFlavor()" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-orange-500" />
+                                <button type="button" @click="addFlavor()" class="bg-slate-800 hover:bg-slate-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-all"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <template x-for="(flavor, idx) in newProd.flavors" :key="idx">
+                                    <span class="inline-flex items-center gap-1 bg-slate-800 text-slate-200 text-[10px] px-2.5 py-1 rounded-md">
+                                        <span x-text="flavor"></span>
+                                        <button type="button" @click="removeFlavor(idx)" class="text-slate-500 hover:text-rose-400 ml-1 font-bold">×</button>
+                                    </span>
+                                </template>
+                                <span x-show="newProd.flavors.length === 0" class="text-slate-600 text-[10px] italic">No se han añadido sabores todavía.</span>
+                            </div>
+                        </div>
+
+                        <!-- GESTIÓN DE VARIANTES (TAMAÑOS) -->
+                        <div class="bg-slate-950/40 p-4 rounded-xl border border-slate-800/80">
+                            <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Añadir Variantes (Tamaños)</label>
+                            <div class="flex gap-2 mb-3">
+                                <input type="text" x-model="tempVariant" placeholder="Ej. Grande" @keydown.enter.prevent="addVariant()" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-orange-500" />
+                                <button type="button" @click="addVariant()" class="bg-slate-800 hover:bg-slate-750 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-all"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <template x-for="(v, idx) in newProd.variants" :key="idx">
+                                    <span class="inline-flex items-center gap-1 bg-blue-950/40 border border-blue-900/30 text-blue-300 text-[10px] px-2.5 py-1 rounded-md">
+                                        <span x-text="v"></span>
+                                        <button type="button" @click="removeVariant(idx)" class="text-slate-500 hover:text-rose-450 ml-1 font-bold">×</button>
+                                    </span>
+                                </template>
+                                <span x-show="newProd.variants.length === 0" class="text-slate-600 text-[10px] italic">No se han añadido variantes todavía.</span>
+                            </div>
+                        </div>
+
+                        <!-- GESTIÓN DE INGREDIENTES EXTRAS -->
+                        <div class="bg-slate-950/40 p-4 rounded-xl border border-slate-800/80">
+                            <label class="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Añadir Ingrediente Extra y Precio</label>
+                            <div class="grid grid-cols-5 gap-2 mb-3">
+                                <input type="text" x-model="tempExtraName" placeholder="Nombre" class="col-span-3 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-orange-500" />
+                                <input type="number" step="0.01" x-model.number="tempExtraPrice" placeholder="Precio ($)" class="col-span-1 bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white outline-none focus:border-orange-500 font-mono" />
+                                <button type="button" @click="addExtra()" class="col-span-1 bg-slate-800 hover:bg-slate-750 text-white flex items-center justify-center rounded-lg text-xs font-bold transition-all"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                            </div>
+                            <div class="space-y-1.5">
+                                <template x-for="(extra, idx) in newProd.extras" :key="idx">
+                                    <div class="flex justify-between items-center bg-slate-850 p-2.5 rounded-lg border border-slate-800">
+                                        <span class="text-[10px] text-slate-200 font-bold" x-text="extra.name"></span>
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-[10px] font-mono text-amber-500 font-bold" x-text="'$ ' + extra.price.toFixed(2)"></span>
+                                            <button type="button" @click="removeExtra(idx)" class="text-slate-500 hover:text-rose-450 font-bold">×</button>
+                                        </div>
+                                    </div>
+                                </template>
+                                <span x-show="newProd.extras.length === 0" class="text-slate-600 text-[10px] italic block">No se han añadido ingredientes extras todavía.</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Footer Modal -->
+                <footer class="px-8 py-5.5 border-t border-slate-800 bg-slate-950/40 flex justify-end gap-3 shrink-0">
+                    <button @click="showAddModal = false" class="bg-slate-800 hover:bg-slate-750 text-slate-350 font-bold px-4 py-2.5 rounded-xl text-xs transition-all cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button @click="saveProduct()" class="bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-700 hover:to-amber-600 text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-md cursor-pointer transition-all">
+                        Guardar Plato en Menú
+                    </button>
+                </footer>
+
+            </div>
+        </div>
+
+    </div>
+
+</body>
+</html>
